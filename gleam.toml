@@ -1,5 +1,5 @@
 name = "viva_telemetry"
-version = "1.0.101"
+version = "1.0.102"
 
 description = "Professional observability suite for Gleam: structured logging, metrics, and statistical benchmarking"
 licences = ["Apache-2.0"]
@@ -16,7 +16,7 @@ target = "erlang"
 internal_modules = ["viva_telemetry/log/entry", "viva_telemetry/log/level"]
 
 [dependencies]
-gleam_stdlib = ">= 0.44.0 and < 2.0.0"
+gleam_stdlib = ">= 0.55.0 and < 2.0.0"
 gleam_json = ">= 3.0.0 and < 4.0.0"
 simplifile = ">= 2.2.0 and < 3.0.0"
 

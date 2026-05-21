@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.102] - 2026-05-20
+
+### Fixed
+
+- Replaced `list.range/2` (removed from `gleam_stdlib` 1.0) with a local
+  `range_int/2` helper across `viva_telemetry/bench` and example modules.
+  Restores build compatibility with the current Gleam stdlib.
+
+### Changed
+
+- Bumped minimum `gleam_stdlib` requirement to `>= 0.55.0` to align with the
+  range-helper migration.
+
 ## [1.0.1] - 2025-01-26
 
 ### Fixed

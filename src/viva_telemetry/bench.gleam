@@ -94,7 +94,7 @@ pub fn run(name: String, f: fn() -> a) -> BenchResult {
 /// Run benchmark with custom config
 pub fn run_with_config(name: String, f: fn() -> a, cfg: Config) -> BenchResult {
   // Warmup
-  list.range(1, cfg.warmup_iterations)
+  range_int(1, cfg.warmup_iterations)
   |> list.each(fn(_) {
     let _ = f()
     Nil
@@ -102,7 +102,7 @@ pub fn run_with_config(name: String, f: fn() -> a, cfg: Config) -> BenchResult {
 
   // Collect samples (time in microseconds)
   let samples =
-    list.range(1, cfg.iterations)
+    range_int(1, cfg.iterations)
     |> list.map(fn(_) {
       let #(time, _) = timer_tc(f)
       time
@@ -391,3 +391,14 @@ fn timer_tc(f: fn() -> a) -> #(Int, a)
 
 @external(erlang, "math", "sqrt")
 fn float_sqrt(x: Float) -> Float
+
+fn range_int(from: Int, to: Int) -> List(Int) {
+  range_loop(from, to, [])
+}
+
+fn range_loop(from: Int, to: Int, acc: List(Int)) -> List(Int) {
+  case from > to {
+    True -> list.reverse(acc)
+    False -> range_loop(from + 1, to, [from, ..acc])
+  }
+}

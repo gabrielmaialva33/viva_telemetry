@@ -29,7 +29,7 @@ pub fn main() {
   })
 
   // Sampling (only 10% of calls will log)
-  list.range(1, 100)
+  range_int(1, 100)
   |> list.each(fn(i) {
     log.sampled(level.Debug, 0.1, "High frequency event", [
       #("i", int.to_string(i)),
@@ -44,4 +44,15 @@ pub fn main() {
   log.emergency("System down!", [])
 
   log.info("Demo completed!", [])
+}
+
+fn range_int(from: Int, to: Int) -> List(Int) {
+  range_loop(from, to, [])
+}
+
+fn range_loop(from: Int, to: Int, acc: List(Int)) -> List(Int) {
+  case from > to {
+    True -> list.reverse(acc)
+    False -> range_loop(from + 1, to, [from, ..acc])
+  }
 }

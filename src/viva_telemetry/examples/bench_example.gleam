@@ -11,7 +11,7 @@ pub fn main() {
 
   // Simple benchmark
   io.println("--- Single Benchmark ---")
-  let result1 = bench.run("list.range(1, 1000)", fn() { list.range(1, 1000) })
+  let result1 = bench.run("range_int(1, 1000)", fn() { range_int(1, 1000) })
   bench.print(result1)
 
   // Compare two implementations
@@ -34,21 +34,21 @@ pub fn main() {
   let map_result =
     bench.run_with_config(
       "list.map",
-      fn() { list.map(list.range(1, 100), fn(x) { x * 2 }) },
+      fn() { list.map(range_int(1, 100), fn(x) { x * 2 }) },
       cfg,
     )
 
   let filter_result =
     bench.run_with_config(
       "list.filter",
-      fn() { list.filter(list.range(1, 100), fn(x) { x % 2 == 0 }) },
+      fn() { list.filter(range_int(1, 100), fn(x) { x % 2 == 0 }) },
       cfg,
     )
 
   let fold_result =
     bench.run_with_config(
       "list.fold",
-      fn() { list.fold(list.range(1, 100), 0, fn(acc, x) { acc + x }) },
+      fn() { list.fold(range_int(1, 100), 0, fn(acc, x) { acc + x }) },
       cfg,
     )
 
@@ -78,5 +78,16 @@ fn fib_iter(n: Int, a: Int, b: Int) -> Int {
   case n {
     0 -> a
     _ -> fib_iter(n - 1, b, a + b)
+  }
+}
+
+fn range_int(from: Int, to: Int) -> List(Int) {
+  range_loop(from, to, [])
+}
+
+fn range_loop(from: Int, to: Int, acc: List(Int)) -> List(Int) {
+  case from > to {
+    True -> list.reverse(acc)
+    False -> range_loop(from + 1, to, [from, ..acc])
   }
 }
