@@ -8,7 +8,7 @@
 [![Hex](https://img.shields.io/badge/hex.pm-viva__telemetry-A678DD?style=for-the-badge&logo=hex&logoColor=white)](https://hex.pm/packages/viva_telemetry)
 [![Prometheus](https://img.shields.io/badge/Prometheus-export-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Tests](https://img.shields.io/badge/tests-41_passing-00875A?style=for-the-badge)](./test)
-[![Version](https://img.shields.io/badge/version-1.0.101-CD5C5C?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.103-CD5C5C?style=for-the-badge)](./CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache_2.0-228B22?style=for-the-badge)](./LICENSE)
 
 ---

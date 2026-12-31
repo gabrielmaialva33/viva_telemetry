@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.103] - 2026-12-31
+
 ### Fixed
 
 - Histogram output follows the Prometheus text format, including bucket order when other labels end in `le`.

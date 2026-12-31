@@ -1,5 +1,5 @@
 name = "viva_telemetry"
-version = "1.0.102"
+version = "1.0.103"
 
 description = "Professional observability suite for Gleam: structured logging, metrics, and statistical benchmarking"
 licences = ["Apache-2.0"]
