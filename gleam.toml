@@ -6,7 +6,7 @@ licences = ["Apache-2.0"]
 repository = { type = "github", user = "gabrielmaialva33", repo = "viva_telemetry" }
 links = [
   { title = "Documentation", href = "https://hexdocs.pm/viva_telemetry" },
-  { title = "VIVA Project", href = "https://github.com/gabrielmaialva33/viva_gleam" },
+  { title = "VIVA Project", href = "https://github.com/gabrielmaialva33/viva" },
 ]
 
 gleam = ">= 1.11.0"
