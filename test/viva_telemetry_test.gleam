@@ -491,6 +491,25 @@ pub fn bench_custom_config_test() {
   assert cfg.iterations == 50
 }
 
+pub fn bench_confidence_level_widens_ci_test() {
+  // Regression: the confidence config field was ignored and the CI was
+  // always computed with z=1.96. A 99% CI must be wider than an 80% CI.
+  let result = bench.run("ci_work", fn() { fib(15) })
+  let lo_80 = run_with_confidence("ci_work", 0.8)
+  let hi_99 = run_with_confidence("ci_work", 0.99)
+  let _ = result
+  let #(lo80, hi80) = lo_80
+  let #(lo99, hi99) = hi_99
+  assert hi80 -. lo80 <. hi99 -. lo99
+}
+
+fn run_with_confidence(name: String, confidence: Float) -> #(Float, Float) {
+  let cfg =
+    bench.Config(warmup_iterations: 5, iterations: 100, confidence: confidence)
+  let result = bench.run_with_config(name, fn() { fib(15) }, cfg)
+  result.stats.ci_95
+}
+
 pub fn bench_run_test() {
   // Run a benchmark with measurable work
   let result = bench.run("fib15", fn() { fib(15) })

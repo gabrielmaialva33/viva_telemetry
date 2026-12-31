@@ -4,10 +4,10 @@
 ////
 //// ## Features
 //// - Statistical analysis (mean, stddev, percentiles)
-//// - Confidence intervals (bootstrapping)
+//// - Confidence intervals (normal approximation)
 //// - Multiple inputs and functions
 //// - Comparison with speedup calculation
-//// - Export to JSON/CSV/Markdown
+//// - Export to JSON/Markdown
 //// - Regression detection
 ////
 //// ## Quick Start
@@ -129,7 +129,7 @@ pub fn run_all(
 // Statistics
 // ============================================================================
 
-fn calculate_stats(samples: List(Int), _confidence: Float) -> Stats {
+fn calculate_stats(samples: List(Int), confidence: Float) -> Stats {
   let n = list.length(samples)
   let floats = list.map(samples, int.to_float)
 
@@ -164,9 +164,8 @@ fn calculate_stats(samples: List(Int), _confidence: Float) -> Stats {
     False -> 0.0
   }
 
-  // 95% CI (using t-distribution approximation)
-  let t_value = 1.96
-  // For 95% CI
+  // CI via normal approximation; honour the requested confidence level
+  let t_value = z_for_confidence(confidence)
   let margin = t_value *. stddev /. float_sqrt(int.to_float(n))
   let ci_95 = #(mean -. margin, mean +. margin)
 
@@ -181,6 +180,16 @@ fn calculate_stats(samples: List(Int), _confidence: Float) -> Stats {
     ips: ips,
     ci_95: ci_95,
   )
+}
+
+fn z_for_confidence(confidence: Float) -> Float {
+  case confidence {
+    c if c >=. 0.99 -> 2.576
+    c if c >=. 0.95 -> 1.96
+    c if c >=. 0.9 -> 1.645
+    c if c >=. 0.8 -> 1.282
+    _ -> 1.96
+  }
 }
 
 fn percentile(sorted: List(Int), p: Float) -> Int {
