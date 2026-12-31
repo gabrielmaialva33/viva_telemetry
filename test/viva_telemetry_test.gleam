@@ -494,20 +494,18 @@ pub fn bench_custom_config_test() {
 
 pub fn bench_confidence_level_widens_ci_test() {
   // Regression: the confidence config field was ignored and the CI was
-  // always computed with z=1.96. Compare z-scores, not raw widths: two timing
-  // runs have different spreads, so raw widths depend on machine load.
-  let z80 = z_score_for(0.8)
-  let z99 = z_score_for(0.99)
-  assert float.absolute_value(z80 -. 1.282) <. 0.001
-  assert float.absolute_value(z99 -. 2.576) <. 0.001
+  // always computed with z=1.96. Fixed samples, because timed ones vary with
+  // machine load and can even be all equal.
+  assert float.absolute_value(z_score_for(0.8) -. 1.282) <. 0.001
+  assert float.absolute_value(z_score_for(0.95) -. 1.96) <. 0.001
+  assert float.absolute_value(z_score_for(0.99) -. 2.576) <. 0.001
 }
 
 fn z_score_for(confidence: Float) -> Float {
-  let config = bench.Config(..bench.config(0, 25), confidence: confidence)
-  let stats = bench.run_with_config("ci_work", fn() { fib(15) }, config).stats
+  let stats = bench.calculate_stats([10, 20, 30, 40], confidence)
   let #(low, high) = stats.ci_95
-  // margin = z * stddev / sqrt(25)
-  { high -. low } /. 2.0 *. 5.0 /. stats.stddev
+  // margin = z * stddev / sqrt(4)
+  { high -. low } /. stats.stddev
 }
 
 pub fn metrics_prometheus_bucket_order_with_le_suffixed_labels_test() {

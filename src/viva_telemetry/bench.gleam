@@ -129,7 +129,9 @@ pub fn run_all(
 // Statistics
 // ============================================================================
 
-fn calculate_stats(samples: List(Int), confidence: Float) -> Stats {
+/// Summary statistics of the samples, separated from timing for tests.
+@internal
+pub fn calculate_stats(samples: List(Int), confidence: Float) -> Stats {
   let n = list.length(samples)
   let floats = list.map(samples, int.to_float)
 
