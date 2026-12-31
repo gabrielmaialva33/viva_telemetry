@@ -592,21 +592,15 @@ fn bucket_sort_key(key: String) -> #(Int, Float) {
   }
 }
 
+// Match the whole label name: `file="..."` and `role="..."` also contain
+// `le="`.
 fn extract_le_value(key: String) -> Result(String, Nil) {
-  find_le_value(key)
-}
-
-fn find_le_value(rest: String) -> Result(String, Nil) {
-  case rest {
-    "" -> Error(Nil)
-    _ ->
-      case string.starts_with(rest, "le=\"") {
-        True -> Ok(take_until_quote(string.drop_start(rest, 4), ""))
-        False ->
-          case string.pop_grapheme(rest) {
-            Ok(#(_, remaining)) -> find_le_value(remaining)
-            Error(_) -> Error(Nil)
-          }
+  case string.split_once(key, "{le=\"") {
+    Ok(#(_, value)) -> Ok(take_until_quote(value, ""))
+    Error(_) ->
+      case string.split_once(key, ",le=\"") {
+        Ok(#(_, value)) -> Ok(take_until_quote(value, ""))
+        Error(_) -> Error(Nil)
       }
   }
 }

@@ -1,4 +1,5 @@
 import gleam/dict
+import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
@@ -493,21 +494,38 @@ pub fn bench_custom_config_test() {
 
 pub fn bench_confidence_level_widens_ci_test() {
   // Regression: the confidence config field was ignored and the CI was
-  // always computed with z=1.96. A 99% CI must be wider than an 80% CI.
-  let result = bench.run("ci_work", fn() { fib(15) })
-  let lo_80 = run_with_confidence("ci_work", 0.8)
-  let hi_99 = run_with_confidence("ci_work", 0.99)
-  let _ = result
-  let #(lo80, hi80) = lo_80
-  let #(lo99, hi99) = hi_99
-  assert hi80 -. lo80 <. hi99 -. lo99
+  // always computed with z=1.96. Compare z-scores, not raw widths: two timing
+  // runs have different spreads, so raw widths depend on machine load.
+  let z80 = z_score_for(0.8)
+  let z99 = z_score_for(0.99)
+  assert float.absolute_value(z80 -. 1.282) <. 0.001
+  assert float.absolute_value(z99 -. 2.576) <. 0.001
 }
 
-fn run_with_confidence(name: String, confidence: Float) -> #(Float, Float) {
-  let cfg =
-    bench.Config(warmup_iterations: 5, iterations: 100, confidence: confidence)
-  let result = bench.run_with_config(name, fn() { fib(15) }, cfg)
-  result.stats.ci_95
+fn z_score_for(confidence: Float) -> Float {
+  let config = bench.Config(..bench.config(0, 25), confidence: confidence)
+  let stats = bench.run_with_config("ci_work", fn() { fib(15) }, config).stats
+  let #(low, high) = stats.ci_95
+  // margin = z * stddev / sqrt(25)
+  { high -. low } /. 2.0 *. 5.0 /. stats.stddev
+}
+
+pub fn metrics_prometheus_bucket_order_with_le_suffixed_labels_test() {
+  // `file` sorts before `le`, and `file="` contains `le="`.
+  let h =
+    metrics.histogram_with_labels("suffixed", [10.0, 100.0, 1000.0], [
+      #("file", "a"),
+    ])
+  metrics.observe(h, 5.0)
+  let bucket = fn(le) { "suffixed_bucket{file=\"a\",le=\"" <> le <> "\"} " }
+  let output = metrics.to_prometheus()
+  let assert Ok(#(_, after_10)) =
+    string.split_once(output, bucket(float.to_string(10.0)))
+  let assert Ok(#(_, after_100)) =
+    string.split_once(after_10, bucket(float.to_string(100.0)))
+  let assert Ok(#(_, after_1000)) =
+    string.split_once(after_100, bucket(float.to_string(1000.0)))
+  assert string.contains(after_1000, bucket("+Inf"))
 }
 
 pub fn bench_run_test() {
