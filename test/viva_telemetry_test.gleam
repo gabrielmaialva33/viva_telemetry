@@ -416,6 +416,64 @@ pub fn metrics_prometheus_histogram_format_test() {
   )
 }
 
+pub fn metrics_prometheus_buckets_in_numeric_order_test() {
+  metrics.reset()
+  let h = metrics.histogram("latency_ms", [1000.0, 10.0, 100.0, 1.0, 10_000.0])
+  metrics.observe(h, 50.0)
+  metrics.observe(h, 5000.0)
+
+  let output = metrics.to_prometheus()
+  let lines = string.split(output, "\n")
+  let le_values =
+    lines
+    |> list.filter(fn(l) { string.starts_with(l, "latency_ms_bucket{") })
+    |> list.map(extract_le)
+
+  // Spec: buckets must appear in increasing numerical order of `le`, +Inf last
+  assert le_values == ["1.0", "10.0", "100.0", "1.0e3", "1.0e4", "+Inf"]
+}
+
+pub fn metrics_prometheus_family_lines_are_contiguous_test() {
+  metrics.reset()
+  let h = metrics.histogram("fam", [10.0, 100.0])
+  metrics.observe(h, 5.0)
+  let other = metrics.counter("fam_other")
+  metrics.inc(other)
+
+  let output = metrics.to_prometheus()
+  let lines = string.split(output, "\n")
+  let is_fam = fn(l: String) {
+    string.starts_with(l, "fam_bucket{")
+    || string.starts_with(l, "fam_count")
+    || string.starts_with(l, "fam_sum")
+  }
+  let indices =
+    lines
+    |> list.index_map(fn(l, i) { #(i, is_fam(l)) })
+    |> list.filter_map(fn(pair) {
+      case pair {
+        #(i, True) -> Ok(i)
+        #(_, False) -> Error(Nil)
+      }
+    })
+
+  // All lines of the `fam` family must form one contiguous group
+  let assert [first, ..] = indices
+  let last = list.fold(indices, first, int.max)
+  assert last - first + 1 == list.length(indices)
+}
+
+fn extract_le(line: String) -> String {
+  case string.split_once(line, "le=\"") {
+    Ok(#(_, after)) ->
+      case string.split_once(after, "\"") {
+        Ok(#(value, _)) -> value
+        Error(_) -> ""
+      }
+    Error(_) -> ""
+  }
+}
+
 // ============================================================================
 // Bench tests
 // ============================================================================

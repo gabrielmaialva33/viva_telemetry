@@ -36,6 +36,7 @@ import gleam/dict.{type Dict}
 import gleam/float
 import gleam/int
 import gleam/list
+import gleam/order.{type Order, Eq}
 import gleam/string
 
 // ============================================================================
@@ -200,7 +201,10 @@ fn gauge_key(gauge: Gauge) -> String {
 /// Create a new histogram with buckets
 pub fn histogram(name: String, buckets: List(Float)) -> Histogram {
   register_metric(name, "histogram", "")
-  Histogram(name: name, buckets: sort_buckets(buckets), labels: dict.new())
+  let histogram =
+    Histogram(name: name, buckets: sort_buckets(buckets), labels: dict.new())
+  register_histogram_bucket_keys(histogram)
+  histogram
 }
 
 /// Create a new histogram with Prometheus HELP text.
@@ -210,7 +214,10 @@ pub fn histogram_with_description(
   description: String,
 ) -> Histogram {
   register_metric(name, "histogram", description)
-  Histogram(name: name, buckets: sort_buckets(buckets), labels: dict.new())
+  let histogram =
+    Histogram(name: name, buckets: sort_buckets(buckets), labels: dict.new())
+  register_histogram_bucket_keys(histogram)
+  histogram
 }
 
 /// Create a histogram with labels
@@ -220,11 +227,14 @@ pub fn histogram_with_labels(
   labels: List(#(String, String)),
 ) -> Histogram {
   register_metric(name, "histogram", "")
-  Histogram(
-    name: name,
-    buckets: sort_buckets(buckets),
-    labels: dict.from_list(labels),
-  )
+  let histogram =
+    Histogram(
+      name: name,
+      buckets: sort_buckets(buckets),
+      labels: dict.from_list(labels),
+    )
+  register_histogram_bucket_keys(histogram)
+  histogram
 }
 
 /// Create a labeled histogram with Prometheus HELP text.
@@ -235,11 +245,30 @@ pub fn histogram_with_labels_and_description(
   description: String,
 ) -> Histogram {
   register_metric(name, "histogram", description)
-  Histogram(
-    name: name,
-    buckets: sort_buckets(buckets),
-    labels: dict.from_list(labels),
-  )
+  let histogram =
+    Histogram(
+      name: name,
+      buckets: sort_buckets(buckets),
+      labels: dict.from_list(labels),
+    )
+  register_histogram_bucket_keys(histogram)
+  histogram
+}
+
+// The Prometheus text format requires every declared bucket of a histogram
+// (including +Inf) to appear in the exposition even when its count is zero,
+// so register each bucket key up front instead of only on first observation.
+fn register_histogram_bucket_keys(histogram: Histogram) -> Nil {
+  list.each(histogram.buckets, fn(bucket) {
+    let key =
+      histogram_sample_key(histogram, "_bucket", [
+        #("le", float.to_string(bucket)),
+      ])
+    add_counter_value(key, 0)
+  })
+  let inf_key = histogram_sample_key(histogram, "_bucket", [#("le", "+Inf")])
+  add_counter_value(inf_key, 0)
+  Nil
 }
 
 /// Default buckets for latency (ms)
@@ -354,6 +383,10 @@ pub fn to_prometheus() -> String {
     dict.to_list(gauges)
     |> list.map(fn(kv) { #(kv.0, float.to_string(kv.1), "gauge") })
 
+  let samples =
+    list.append(counter_samples, gauge_samples)
+    |> sort_samples(metric_types)
+
   let memory_lines = [
     "# HELP beam_memory_total_bytes Total memory currently allocated by the BEAM.",
     "# TYPE beam_memory_total_bytes gauge",
@@ -376,12 +409,7 @@ pub fn to_prometheus() -> String {
   ]
 
   let #(metric_lines, _) =
-    render_samples(
-      list.append(counter_samples, gauge_samples),
-      metric_types,
-      metric_descriptions,
-      [],
-    )
+    render_samples(samples, metric_types, metric_descriptions, [])
 
   list.append(metric_lines, memory_lines)
   |> string.join("\n")
@@ -493,6 +521,110 @@ fn strip_suffix(value: String, suffix: String) -> String {
 
 fn sort_buckets(buckets: List(Float)) -> List(Float) {
   list.sort(buckets, fn(a, b) { float.compare(a, with: b) })
+}
+
+// Order samples for the Prometheus text format:
+// - each metric family is one contiguous group (spec: "All lines for a given
+//   metric must be provided as one single group")
+// - histogram buckets appear in increasing numerical order of `le` with
+//   `+Inf` last (spec requirement)
+fn sort_samples(
+  samples: List(#(String, String, String)),
+  metric_types: Dict(String, String),
+) -> List(#(String, String, String)) {
+  // Family order = order of first appearance
+  let orders =
+    list.fold(samples, #(dict.new(), 0), fn(acc, sample) {
+      let #(key, _, _) = sample
+      let family = metadata_name_for_sample(key, metric_types)
+      let #(seen, next) = acc
+      case dict.has_key(seen, family) {
+        True -> #(seen, next)
+        False -> #(dict.insert(seen, family, next), next + 1)
+      }
+    })
+    |> fn(pair) { pair.0 }
+
+  let keyed =
+    samples
+    |> list.index_map(fn(sample, idx) {
+      let #(key, _, _) = sample
+      let family = metadata_name_for_sample(key, metric_types)
+      let order = dict.get(orders, family) |> result_unwrap(0)
+      let #(bucket_class, le_value) = bucket_sort_key(key)
+      #(#(order, bucket_class, le_value, idx), sample)
+    })
+
+  list.sort(keyed, fn(a, b) { compare_sample_keys(a.0, b.0) })
+  |> list.map(fn(pair) { pair.1 })
+}
+
+fn compare_sample_keys(
+  a: #(Int, Int, Float, Int),
+  b: #(Int, Int, Float, Int),
+) -> Order {
+  case int.compare(a.0, b.0) {
+    Eq ->
+      case int.compare(a.1, b.1) {
+        Eq ->
+          case float.compare(a.2, b.2) {
+            Eq -> int.compare(a.3, b.3)
+            other -> other
+          }
+        other -> other
+      }
+    other -> other
+  }
+}
+
+// Class 0: non-bucket lines (count, sum, plain samples) keep relative order.
+// Class 1: finite `le` buckets, sorted by numeric value.
+// Class 2: the `+Inf` bucket, always last.
+fn bucket_sort_key(key: String) -> #(Int, Float) {
+  case extract_le_value(key) {
+    Ok("+Inf") -> #(2, 0.0)
+    Ok(value) ->
+      case float.parse(value) {
+        Ok(le) -> #(1, le)
+        Error(_) -> #(0, 0.0)
+      }
+    Error(_) -> #(0, 0.0)
+  }
+}
+
+fn extract_le_value(key: String) -> Result(String, Nil) {
+  find_le_value(key)
+}
+
+fn find_le_value(rest: String) -> Result(String, Nil) {
+  case rest {
+    "" -> Error(Nil)
+    _ ->
+      case string.starts_with(rest, "le=\"") {
+        True -> Ok(take_until_quote(string.drop_start(rest, 4), ""))
+        False ->
+          case string.pop_grapheme(rest) {
+            Ok(#(_, remaining)) -> find_le_value(remaining)
+            Error(_) -> Error(Nil)
+          }
+      }
+  }
+}
+
+fn take_until_quote(rest: String, acc: String) -> String {
+  case rest {
+    "" -> acc
+    _ ->
+      case string.starts_with(rest, "\"") {
+        True -> acc
+        False ->
+          case string.pop_grapheme(rest) {
+            Ok(#(grapheme, remaining)) ->
+              take_until_quote(remaining, acc <> grapheme)
+            Error(_) -> acc
+          }
+      }
+  }
 }
 
 fn histogram_sample_key(
