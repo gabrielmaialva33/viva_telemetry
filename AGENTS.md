@@ -79,5 +79,4 @@ Dev: `gleeunit`. No `viva_*` upstream deps — this is a leaf package.
   Breaking the public API of `log`/`metrics`/`bench` ripples into both — run
   their test suites before publishing.
 - Release: bump `gleam.toml`, add `CHANGELOG.md` entry, tag `vX.Y.NNN`, `gleam publish`.
-- `gleam.toml` `links` still points "VIVA Project" at `viva_gleam`; the repo is
-  now `gabrielmaialva33/viva`. Fix when touching metadata.
+- `gleam.toml` `links` "VIVA Project" now points at `gabrielmaialva33/viva` (fixed in 0fe8b0e).
