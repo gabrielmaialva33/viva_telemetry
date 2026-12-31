@@ -11,7 +11,7 @@ Part of the VIVA ecosystem; `viva_tensor` and the main `viva` app depend on it.
 
 - Target: `erlang` only. License: **Apache-2.0** (the other `viva_*` packages are MIT).
 - Version: see `gleam.toml` (VIVA `X.Y.NNN` scheme).
-- Tests: 41 (2026-11-01, Gleam 1.17.0 / OTP 28 — all passing, format clean).
+- Tests: 45 (2026-12-31, Gleam 1.20.0 / OTP 28).
 
 ## Commands
 
@@ -60,7 +60,7 @@ test/viva_telemetry_test.gleam        Full suite
   helper (`bench.gleam`, examples) to stay compatible with newer
   `gleam_stdlib`. Keep that pattern; don't reintroduce `list.range`.
 - Run `gleam format` before committing (Claude Code does it via hook; Codex must
-  run it explicitly). CI (`.github/workflows/test.yml`, Gleam 1.16 / OTP 27)
+  run it explicitly). CI (`.github/workflows/test.yml`, Gleam 1.20 / OTP 28)
   runs `gleam test` and `gleam format --check`.
 
 ## Dependencies

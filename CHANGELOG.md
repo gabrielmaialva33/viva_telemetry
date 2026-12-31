@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Histogram output follows the Prometheus text format, including bucket order when other labels end in `le`.
+- `bench` honours the configured confidence level.
+
 ## [1.0.102] - 2026-05-20
 
 ### Fixed
